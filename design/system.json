@@ -1,0 +1,25 @@
+{
+  "colorPalette": {
+    "primary": "#00AEEF",
+    "secondary": "#63C5DA",
+    "background": "#F0F9FF",
+    "surface": "#FFFFFF",
+    "accent": "#FFD700"
+  },
+  "typography": {
+    "headingFont": "Inter, sans-serif",
+    "bodyFont": "Open Sans, sans-serif"
+  },
+  "uiPatterns": {
+    "borderRadius": "12px",
+    "shadows": "0 8px 30px rgba(0, 162, 255, 0.1)",
+    "spacing": "24px"
+  },
+  "vibeKeywords": [
+    "minimalist",
+    "airy",
+    "nautical",
+    "transparent",
+    "optimistic"
+  ]
+}
