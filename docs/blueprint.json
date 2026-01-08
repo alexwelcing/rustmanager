@@ -1,0 +1,88 @@
+{
+  "dataModels": [
+    {
+      "name": "SwarmEntity",
+      "fields": [
+        "entity_id: UUID",
+        "entity_type: Enum(Container, Agent, Process)",
+        "coordinates: Vector3<f32>",
+        "status: Enum(Idle, Combat/Processing, Error)",
+        "health_metrics: Struct(cpu, ram, gpu, temp)",
+        "sprite_asset_id: String"
+      ],
+      "relationships": "One-to-Many with InferenceTask, Belongs-to ClusterZone"
+    },
+    {
+      "name": "InferenceTask",
+      "fields": [
+        "task_id: UUID",
+        "provider: Enum(HuggingFace, Claude, LocalLLM)",
+        "prompt_payload: String",
+        "stream_buffer: Vector<u8>",
+        "latency_ms: u64",
+        "completion_status: Boolean"
+      ],
+      "relationships": "Linked to SwarmEntity (Executor)"
+    },
+    {
+      "name": "ViewportConfiguration",
+      "fields": [
+        "view_id: UUID",
+        "render_mode: Enum(RTS_TopDown, Isometric, Terminal_Raw)",
+        "active_theme: String",
+        "camera_position: Vector3<f32>",
+        "is_codespace_optimized: Boolean"
+      ],
+      "relationships": "One-to-One with UserSession"
+    }
+  ],
+  "components": [
+    {
+      "name": "MetricDaemon (Rust)",
+      "responsibility": "Low-level system collector that polls container runtimes (Docker/Podman) and hardware sensors. Aggregates data into SwarmEntity updates.",
+      "stateRequired": [
+        "RuntimeConnectionHandles",
+        "PollingIntervalConfig",
+        "SystemAccessPrivileges"
+      ]
+    },
+    {
+      "name": "NeuralBridge (Rust)",
+      "responsibility": "Manages outbound API connections to inference providers. Handles rate limiting, authentication headers, and streaming response buffers back to the frontend.",
+      "stateRequired": [
+        "EncryptedAPIKeyStore",
+        "ActiveRequestQueue",
+        "CircuitBreakerState"
+      ]
+    },
+    {
+      "name": "TacticalMapRenderer (React)",
+      "responsibility": "Visualizes the 'Swarm' as game units on an RTS-style map. Handles canvas/WebGL rendering of entities based on coordinates and status.",
+      "stateRequired": [
+        "EntityPositionMap",
+        "CameraTransform",
+        "AssetCache",
+        "SelectionState"
+      ]
+    },
+    {
+      "name": "CommandOverlay (React)",
+      "responsibility": "Provides the UI layer for 'game' menus and direct terminal input. Allows users to type prompts or execute shell commands which are routed to the NeuralBridge or Daemon.",
+      "stateRequired": [
+        "InputBuffer",
+        "MenuNavigationStack",
+        "TerminalOutputHistory"
+      ]
+    }
+  ],
+  "logicFlows": [
+    "Startup: Rust Utility detects environment (Local vs Codespace) -> Initializes MetricDaemon -> Spawns WebSocket Server.",
+    "Data Sync: MetricDaemon polls Docker/System -> Serializes to JSON -> Pushes to Frontend -> TacticalMapRenderer interpolates entity movement/color changes.",
+    "Inference Action: User types prompt in CommandOverlay -> NeuralBridge authenticates -> Sends to Claude/HF -> Streams tokens -> Updates 'SwarmEntity' animation state to 'Processing' -> Displays text in overlay."
+  ],
+  "securityRequirements": [
+    "Environment Variable Isolation: API keys must be loaded from process env or .env file, never stored in frontend state persistence.",
+    "Localhost Binding: Rust WebSocket server must bind strictly to 127.0.0.1 unless explicitly configured for remote debugging to prevent open port scanning in Codespaces.",
+    "Input Sanitization: All commands passed from CommandOverlay to MetricDaemon must pass through a strict allowlist to prevent arbitrary code execution on the host machine."
+  ]
+}
